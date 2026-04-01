@@ -1,0 +1,64 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  passwordHash String
+  role         String        @default("viewer")
+  createdAt    DateTime      @default(now())
+  integrations Integration[]
+}
+
+model Integration {
+  id           Int            @id @default(autoincrement())
+  name         String
+  sourceSystem String
+  targetSystem String
+  status       String         @default("active")
+  config       String
+  createdBy    Int
+  creator      User           @relation(fields: [createdBy], references: [id])
+  syncJobs     SyncJob[]
+  webhooks     WebhookEvent[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([status])
+  @@index([createdBy])
+}
+
+model SyncJob {
+  id               Int         @id @default(autoincrement())
+  integrationId    Int
+  integration      Integration @relation(fields: [integrationId], references: [id])
+  status           String      @default("pending")
+  recordsProcessed Int         @default(0)
+  recordsFailed    Int         @default(0)
+  startedAt        DateTime    @default(now())
+  completedAt      DateTime?
+  errorMessage     String?
+
+  @@index([integrationId])
+  @@index([status])
+}
+
+model WebhookEvent {
+  id            Int         @id @default(autoincrement())
+  integrationId Int
+  integration   Integration @relation(fields: [integrationId], references: [id])
+  eventType     String
+  payload       String
+  status        String      @default("received")
+  processedAt   DateTime?
+  receivedAt    DateTime    @default(now())
+
+  @@index([integrationId])
+  @@index([eventType])
+}
